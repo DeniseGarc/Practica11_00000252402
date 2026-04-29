@@ -70,20 +70,37 @@ class MainActivity : AppCompatActivity() {
 
                 dbref.addListenerForSingleValueEvent(object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
-                        val luc = Luchador(id, nom)
 
-                        agregarLuchador(luc).addOnSuccessListener {
+                        // Validar que el id no se repita
+                        var aux = id.toString()
+                        var res = false
+                        for(x in snapshot.children){
+                            if(x.child("id").value.toString().equals(aux, ignoreCase = true)){
+                                res = true
+                                ocultarTeclado()
+                                Toast.makeText(this@MainActivity, "Error. El Id ($aux) Ya Existe!!", Toast.LENGTH_SHORT).show()
+                                break
+                            }
+                        }
+
+                        // Validar que el nombre no se repita
+                        var res2 = false
+                        for(x in snapshot.children){
+                            if(x.child("nombre").value.toString().equals(nom, ignoreCase = true)){
+                                res2 = true
+                                ocultarTeclado()
+                                Toast.makeText(this@MainActivity, "Error. El nombre ($nom) Ya Existe!!", Toast.LENGTH_SHORT).show()
+                                break
+                            }
+                        }
+
+                        if(res == false && res2 == false) {
+                            val luc = Luchador(id, nom)
+                            dbref.push().setValue(luc)
                             ocultarTeclado()
                             Toast.makeText(this@MainActivity, "Luchador Agregado Correctamente!!", Toast.LENGTH_SHORT).show()
                             txtid.setText("")
                             txtnom.setText("")
-                            txtid.requestFocus()
-                        }.addOnFailureListener {
-                            ocultarTeclado()
-                            Toast.makeText(this@MainActivity, "Error Al Intentar Agregar Luchador!!", Toast.LENGTH_SHORT).show()
-                            txtid.setText("")
-                            txtnom.setText("")
-                            txtid.requestFocus()
                         }
                     }
 
@@ -95,11 +112,7 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    private fun agregarLuchador(luc: Luchador): Task<Void> {
-        val db = FirebaseDatabase.getInstance()
-        val dbref = db.getReference(Luchador::class.java.simpleName)
-        return dbref.push().setValue(luc)
-    }
+
 
 
     private fun listarLuchadores() {
@@ -134,64 +147,18 @@ class MainActivity : AppCompatActivity() {
         })
 
         lvDatos.setOnItemClickListener { _, _, position, _ ->
-            ocultarTeclado()
             val luc = lisluc[position]
+            var a = AlertDialog.Builder(this@MainActivity)
+            a.setCancelable(true)
+            a.setTitle("Luchador Seleccionado")
+            var msg = "Id: ${luc.id}\n\nNombre: ${luc.nombre}"
+            a.setMessage(msg)
+            a.show()
+
+            ocultarTeclado()
             txtid.setText(luc.id.toString())
             txtnom.setText(luc.nombre)
         }
-
-        lvDatos.setOnItemLongClickListener { _, _, position, _ ->
-            val luc = lisluc[position]
-            val aux = luc.id.toString()
-
-            val database = FirebaseDatabase.getInstance()
-            val databaseRef = database.getReference(Luchador::class.java.simpleName)
-
-            databaseRef.addListenerForSingleValueEvent(object : ValueEventListener {
-                override fun onDataChange(snapshot: DataSnapshot) {
-                    var res = false
-                    for (x in snapshot.children) {
-                        if (x.child("id").value.toString().equals(aux, ignoreCase = true)) {
-                            res = true
-
-                            val a = AlertDialog.Builder(this@MainActivity)
-                            a.setTitle("Pregunta")
-                            a.setMessage("¿Está Seguro(a) De Querer Eliminar El Registro ($aux)?")
-                            a.setCancelable(false)
-
-                            a.setNegativeButton("Cancelar") { _, _ -> }
-
-                            a.setPositiveButton("Aceptar") { _, _ ->
-                                x.ref.removeValue()
-                                listarLuchadores()
-                                ocultarTeclado()
-                                Toast.makeText(this@MainActivity, "Registro ($aux) Eliminado Correctamente!!", Toast.LENGTH_SHORT).show()
-                                txtid.setText("")
-                                txtnom.setText("")
-                                txtid.requestFocus()
-                            }
-
-                            a.show()
-                            break
-                        }
-                    }
-
-                    if (!res) {
-                        ocultarTeclado()
-                        Toast.makeText(this@MainActivity, "Error. Id ($aux) No Encontrado. Imposible Eliminar!!", Toast.LENGTH_SHORT).show()
-                        txtid.setText("")
-                        txtnom.setText("")
-                        txtid.requestFocus()
-                    }
-                }
-
-                override fun onCancelled(error: DatabaseError) {
-                }
-            })
-
-            true
-        }
-
     }
 
 
@@ -199,22 +166,23 @@ class MainActivity : AppCompatActivity() {
         btnbus.setOnClickListener {
             if (txtid.text.toString().trim().isEmpty()) {
                 ocultarTeclado()
-                Toast.makeText(this@MainActivity, "Indique El Id Para Buscar!!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Digite El Id Para Buscar!!", Toast.LENGTH_SHORT).show()
                 txtid.setText("")
                 txtid.requestFocus()
             } else {
                 val id = txtid.text.toString().toInt()
-                val aux = id.toString()
 
                 val db = FirebaseDatabase.getInstance()
                 val dbref = db.getReference(Luchador::class.java.simpleName)
 
                 dbref.addListenerForSingleValueEvent(object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
+                        val aux = id.toString()
                         var res = false
                         for (x in snapshot.children) {
                             if (x.child("id").value.toString().equals(aux, ignoreCase = true)) {
                                 res = true
+                                ocultarTeclado()
                                 txtnom.setText(x.child("nombre").value.toString())
                                 break
                             }
@@ -222,7 +190,7 @@ class MainActivity : AppCompatActivity() {
 
                         if (!res) {
                             ocultarTeclado()
-                            Toast.makeText(this@MainActivity, "Error. Id ($aux) No Encontrado!!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MainActivity, "ID ($aux) No Encontrado!!", Toast.LENGTH_SHORT).show()
                             txtid.setText("")
                             txtnom.setText("")
                             txtid.requestFocus()
@@ -248,13 +216,14 @@ class MainActivity : AppCompatActivity() {
             } else {
                 val id = txtid.text.toString().toInt()
                 val nom = txtnom.text.toString()
-                val aux = id.toString()
 
                 val db = FirebaseDatabase.getInstance()
                 val dbref = db.getReference(Luchador::class.java.simpleName)
 
                 dbref.addListenerForSingleValueEvent(object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
+
+                        val aux = id.toString()
                         var res = false
                         var res2 = false
                         for (x in snapshot.children) {
@@ -317,23 +286,23 @@ class MainActivity : AppCompatActivity() {
         btneli.setOnClickListener {
             if (txtid.text.toString().trim().isEmpty()) {
                 ocultarTeclado()
-                Toast.makeText(this@MainActivity, "Indique El Id Para Eliminar!!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Digite El Id Para Eliminar!!", Toast.LENGTH_SHORT).show()
                 txtid.setText("")
                 txtid.requestFocus()
             } else {
                 val id = txtid.text.toString().toInt()
-                val aux = id.toString()
 
                 val db = FirebaseDatabase.getInstance()
                 val dbref = db.getReference(Luchador::class.java.simpleName)
 
                 dbref.addListenerForSingleValueEvent(object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
+                        val aux = id.toString()
                         var res = false
                         for (x in snapshot.children) {
                             if (x.child("id").value.toString().equals(aux, ignoreCase = true)) {
                                 res = true
-
+                                ocultarTeclado()
                                 val a = AlertDialog.Builder(this@MainActivity)
                                 a.setTitle("Pregunta")
                                 a.setMessage("¿Está Seguro(a) De Querer Eliminar El Registro ($aux)?")
@@ -358,7 +327,7 @@ class MainActivity : AppCompatActivity() {
 
                         if (!res) {
                             ocultarTeclado()
-                            Toast.makeText(this@MainActivity, "Error. Id ($aux) No Encontrado. Imposible Eliminar!!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MainActivity, "ID ($aux) No Encontrado!!", Toast.LENGTH_SHORT).show()
                             txtid.setText("")
                             txtnom.setText("")
                             txtid.requestFocus()
